@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useEffect } from 'react';
 import { useStore } from '../store';
 import { CommandPanel } from '../components/CommandPanel';
 import { LiveMap } from '../components/Map/LiveMap';
@@ -25,6 +25,33 @@ export const Demo = () => {
         setMapState
     } = useStore();
 
+  // Request user geolocation on component mount
+    useEffect(() => {
+            if ('geolocation' in navigator) {
+                      navigator.geolocation.getCurrentPosition(
+                                (position) => {
+                                              const { latitude, longitude } = position.coords;
+                                                        // Add user location marker to map
+                                                                  addMarker({
+                                                                                id: 'user-location',
+                                                                                            type: 'user',
+                                                                                                        lat: latitude,
+                                                                                                                    lng: longitude,
+                                                                                                                                name: 'Your Location'
+                                                                                                                                          });
+                                                                                                                                                    // Center map on user location
+                                                                                                                                                              setMapState((prev) => ({
+                                                                                                                                                                            ...prev,
+                                                                                                                                                                                        center: { lat: latitude, lng: longitude },
+                                                                                                                                                                                                    zoom: 14
+                                                                                                                                                                                                              }));
+                                                                                                                                                                                                                      },
+                                                                                                                                                                                                                              (error) => {
+                                                                                                                                                                                                                                          console.log('Geolocation error:', error);
+                                                                                                                                                                                                                                                  }
+                                                                                                                                                                                                                                                        );
+                                                                                                                                                                                                                                                            }
+                                                                                                                                                                                                                                                              }, [addMarker, setMapState]);
     // Handling Audio Input
     const handleStartListening = () => {
         setVoiceState('recording');
