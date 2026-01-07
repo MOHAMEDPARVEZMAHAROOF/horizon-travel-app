@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+const API_KEY = import.meta.env.VITE_GROQ_API_KEY;
+
 // This is a direct Groq service in case we want to bypass N8N or if user provides a custom key.
 // The primary flow uses N8N, so this is secondary/fallback.
 

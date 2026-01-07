@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useStore } from '../store';
 import { CommandPanel } from '../components/CommandPanel';
 import { LiveMap } from '../components/Map/LiveMap';
@@ -85,30 +85,35 @@ export const Demo = () => {
         setVoiceState('processing');
         setProcessing(true);
 
-        const apiKey = import.meta.env.VITE_GROQ_API_KEY || "";
-        console.log("DEBUG: API Key present?", !!apiKey, "Length:", apiKey.length);
-
-        try {
-            // DIRECT GROQ API CALL - No N8N Fallback
-            if (!apiKey) {
-                console.error("DEBUG: No API Key found in VITE_GROQ_API_KEY");
-                throw new Error(`Configuration Error: Missing VITE_GROQ_API_KEY in .env file.`);
-            }
-
-            console.log("DEBUG: Calling Groq Direct API...");
-
-            const groqData = await callGroqDirect(transcript, apiKey);
-            console.log("DEBUG: Groq Direct Success", groqData);
-
-            // Map Groq Response
-            const n8nResponse = {
-                intent: groqData.intent || 'GENERAL',
-                reply_text: groqData.reply_text || "I'm sorry, I couldn't process that.",
-                location: (groqData.locations && groqData.locations.length > 0) ? groqData.locations[0] : undefined,
-                action: groqData.action || 'none',
-                distance_km: undefined, // Direct API doesn't calculate distance yet
-                estimated_time_mins: undefined
-            };
+// Call N8N Webhook for Groq processing
+      const n8nWebhookUrl = import.meta.env.VITE_N8N_WEBHOOK_VOICE || process.env.REACT_APP_N8N_WEBHOOK_VOICE;
+      
+      if (!n8nWebhookUrl) {
+        setVoiceState('error');
+        setErrorMessage('N8N webhook URL not configured');
+        return;
+      }
+      
+      console.log('Calling N8N webhook:', n8nWebhookUrl);
+      
+      const n8nResponse = await fetch(n8nWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transcript,
+          user_id: userId,
+          user_lat: currentLocation.lat,
+          user_lng: currentLocation.lng,
+          language: userPreferences.language,
+          timestamp: new Date().toISOString()
+        })
+      });
+      
+      if (!n8nResponse.ok) {
+        throw new Error(`N8N webhook failed: ${n8nResponse.status}`);
+      }
+      
+      const groqData = await n8nResponse.json();
 
             // 2. Extract Locations
             const locsFromTranscript = extractLocations(transcript);
@@ -170,6 +175,8 @@ export const Demo = () => {
                 locationsExtracted: newMarkers,
                 status: 'success'
             });
+            try {
+                
 
             // 6. Speak Response
             speakResponse(n8nResponse.reply_text, preferences.voice);
